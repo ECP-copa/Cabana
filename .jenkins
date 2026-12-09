@@ -9,9 +9,7 @@ pipeline {
     agent none
 
     environment {
-        CCACHE_DIR = '/tmp/ccache'
-        CCACHE_MAXSIZE = '10G'
-        CCACHE_CPP2 = 'true'
+        CTEST_OPTIONS = '--timeout 180 --no-compress-output -T Test --test-output-size-passed=65536 --test-output-size-failed=1048576'
     }
     stages {
         stage('Build') {
@@ -23,17 +21,15 @@ pipeline {
                             dir 'docker'
                             additionalBuildArgs '--build-arg BASE=nvidia/cuda:12.2.2-devel-ubuntu22.04'
                             label 'nvidia-docker && volta'
-                            args '-v /tmp/ccache.kokkos:/tmp/ccache --env NVIDIA_VISIBLE_DEVICES=$NVIDIA_VISIBLE_DEVICES'
+                            args '--env NVIDIA_VISIBLE_DEVICES=$NVIDIA_VISIBLE_DEVICES'
                         }
                     }
                     steps {
-                        sh 'ccache --zero-stats'
                         sh '''
                             rm -rf build && \
                             cmake \
                               -B build \
                               -D CMAKE_BUILD_TYPE=Debug \
-                              -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
                               -D CMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror" \
                               -D CMAKE_PREFIX_PATH="$KOKKOS_DIR;$ARBORX_DIR;$HEFFTE_DIR;$HYPRE_DIR" \
                               -D MPIEXEC_MAX_NUMPROCS=1 \
@@ -51,7 +47,7 @@ pipeline {
                     }
                     post {
                         always {
-                            sh 'ccache --show-stats'
+                            cleanWs()
                         }
                     }
                 }
@@ -61,12 +57,11 @@ pipeline {
                             filename 'Dockerfile.hipcc'
                             dir 'docker'
                             additionalBuildArgs '--build-arg BASE=rocm/dev-ubuntu-24.04:6.2.4-complete'
-                            args '-v /tmp/ccache.kokkos:/tmp/ccache --device=/dev/kfd --device=/dev/dri --security-opt seccomp=unconfined --group-add video --env HIP_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES'
+                            args '--device=/dev/kfd --device=/dev/dri --security-opt seccomp=unconfined --group-add video --env HIP_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES'
                             label 'rocm-docker'
                         }
                     }
                     steps {
-                        sh 'ccache --zero-stats'
                         sh '''
                             rm -rf build && \
                             cmake \
@@ -91,7 +86,7 @@ pipeline {
                     }
                     post {
                         always {
-                            sh 'ccache --show-stats'
+                            cleanWs()
                         }
                     }
                 }
@@ -100,12 +95,10 @@ pipeline {
                         dockerfile {
                             filename "Dockerfile.sycl"
                             dir "docker"
-                            args '-v /tmp/ccache.kokkos:/tmp/ccache'
                             label 'nvidia-docker && volta'
                         }
                     }
                     steps {
-                        sh 'ccache --zero-stats'
                         sh '''
                             . /opt/intel/oneapi/setvars.sh --include-intel-llvm && \
                             rm -rf build && \
@@ -113,7 +106,6 @@ pipeline {
                               -B build \
                               -D CMAKE_BUILD_TYPE=Release \
                               -D CMAKE_CXX_COMPILER=${DPCPP} \
-                              -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
                               -D CMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Wno-unknown-cuda-version -Wno-sycl-target -fp-model=precise" \
                               -D CMAKE_PREFIX_PATH="$KOKKOS_DIR" \
                               -D MPIEXEC_MAX_NUMPROCS=1 \
@@ -133,7 +125,7 @@ pipeline {
                     }
                     post {
                         always {
-                            sh 'ccache --show-stats'
+                            cleanWs()
                         }
                     }
                 }

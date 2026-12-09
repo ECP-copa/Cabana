@@ -5,7 +5,6 @@ ARG NPROCS=4
 
 RUN apt-get update && apt-get install -y \
         bc \
-        ccache \
         cmake \
         wget \
         openssh-client \

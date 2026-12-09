@@ -15,7 +15,6 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
         jq \
         vim \
         gdb \
-        ccache \
         libbz2-dev \
         libicu-dev \
         python-dev \
