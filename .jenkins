@@ -16,12 +16,12 @@ pipeline {
     stages {
         stage('Build') {
             parallel {
-                stage('CUDA-11-NVCC-DEBUG') {
+                stage('CUDA-DEBUG') {
                     agent {
                         dockerfile {
                             filename 'Dockerfile'
                             dir 'docker'
-                            additionalBuildArgs '--build-arg BASE=nvidia/cuda:11.0.3-devel-ubuntu20.04'
+                            additionalBuildArgs '--build-arg BASE=nvidia/cuda:12.2.2-devel-ubuntu22.04'
                             label 'nvidia-docker && volta'
                             args '-v /tmp/ccache.kokkos:/tmp/ccache --env NVIDIA_VISIBLE_DEVICES=$NVIDIA_VISIBLE_DEVICES'
                         }
@@ -29,10 +29,10 @@ pipeline {
                     steps {
                         sh 'ccache --zero-stats'
                         sh '''
-                            rm -rf build && mkdir -p build && cd build && \
+                            rm -rf build && \
                             cmake \
+                              -B build \
                               -D CMAKE_BUILD_TYPE=Debug \
-                              -D CMAKE_CXX_COMPILER=$KOKKOS_DIR/bin/nvcc_wrapper \
                               -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
                               -D CMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror" \
                               -D CMAKE_PREFIX_PATH="$KOKKOS_DIR;$ARBORX_DIR;$HEFFTE_DIR;$HYPRE_DIR" \
@@ -44,9 +44,8 @@ pipeline {
                               -D Cabana_REQUIRE_CUDA=ON \
                               -D Cabana_ENABLE_TESTING=ON \
                               -D Cabana_ENABLE_PERFORMANCE_TESTING=ON \
-                              -D Cabana_ENABLE_EXAMPLES=ON \
-                            .. && \
-                            make -j8 && \
+                              -D Cabana_ENABLE_EXAMPLES=ON && \
+                            cmake --build build -j8 && \
                             ctest --output-on-failure
                         '''
                     }
@@ -56,21 +55,22 @@ pipeline {
                         }
                     }
                 }
-                stage('ROCM-5.2-HIPCC-DEBUG') {
+                stage('HIP-DEBUG') {
                     agent {
                         dockerfile {
                             filename 'Dockerfile.hipcc'
                             dir 'docker'
-                            additionalBuildArgs '--build-arg BASE=rocm/dev-ubuntu-20.04:5.2-complete'
+                            additionalBuildArgs '--build-arg BASE=rocm/dev-ubuntu-24.04:6.2.4-complete'
                             args '-v /tmp/ccache.kokkos:/tmp/ccache --device=/dev/kfd --device=/dev/dri --security-opt seccomp=unconfined --group-add video --env HIP_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES'
-                            label 'rocm-docker && vega && AMD_Radeon_Instinct_MI60'
+                            label 'rocm-docker'
                         }
                     }
                     steps {
                         sh 'ccache --zero-stats'
                         sh '''
-                            rm -rf build && mkdir -p build && cd build && \
+                            rm -rf build && \
                             cmake \
+                              -B build \
                               -D CMAKE_BUILD_TYPE=Debug \
                               -D CMAKE_CXX_COMPILER=hipcc \
                               -D CMAKE_CXX_STANDARD=14 \
@@ -84,9 +84,8 @@ pipeline {
                               -D Cabana_REQUIRE_HIP=ON \
                               -D Cabana_ENABLE_TESTING=ON \
                               -D Cabana_ENABLE_PERFORMANCE_TESTING=ON \
-                              -D Cabana_ENABLE_EXAMPLES=ON \
-                            .. && \
-                            make -j8 && \
+                              -D Cabana_ENABLE_EXAMPLES=ON && \
+                            cmake --build build -j8 && \
                             ctest --output-on-failure
                         '''
                     }
@@ -102,15 +101,16 @@ pipeline {
                             filename "Dockerfile.sycl"
                             dir "docker"
                             args '-v /tmp/ccache.kokkos:/tmp/ccache'
-                            label 'NVIDIA_Tesla_V100-PCIE-32GB && nvidia-docker'
+                            label 'nvidia-docker && volta'
                         }
                     }
                     steps {
                         sh 'ccache --zero-stats'
                         sh '''
                             . /opt/intel/oneapi/setvars.sh --include-intel-llvm && \
-                            rm -rf build && mkdir -p build && cd build && \
+                            rm -rf build && \
                             cmake \
+                              -B build \
                               -D CMAKE_BUILD_TYPE=Release \
                               -D CMAKE_CXX_COMPILER=${DPCPP} \
                               -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -123,9 +123,8 @@ pipeline {
                               -D Cabana_ENABLE_TESTING=ON \
                               -D Cabana_ENABLE_PERFORMANCE_TESTING=ON \
                               -D Cabana_ENABLE_EXAMPLES=ON \
-                              -D Cabana_ENABLE_CAJITA=ON \
-                            .. && \
-                            make -j8
+                              -D Cabana_ENABLE_GRID=ON && \
+                            cmake --build build -j8
                         '''
                         sh '''
                             . /opt/intel/oneapi/setvars.sh --include-intel-llvm && \
