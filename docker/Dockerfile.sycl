@@ -6,6 +6,7 @@ ARG NPROCS=4
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
         bc \
         wget \
+        cmake \
         ninja-build \
         python3 \
         git \
