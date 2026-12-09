@@ -2,6 +2,7 @@
 
 ## 0.8.0
 
+
 **New Features**
  - 2d support for Core library: neighbor lists, binning, particle init, and HDF5 output
  - Added per-particle radius neighbor search for VerletList
