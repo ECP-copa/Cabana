@@ -68,7 +68,6 @@ pipeline {
                               -B build \
                               -D CMAKE_BUILD_TYPE=Debug \
                               -D CMAKE_CXX_COMPILER=hipcc \
-                              -D CMAKE_CXX_STANDARD=14 \
                               -D CMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror -DNDEBUG" \
                               -D MPIEXEC_MAX_NUMPROCS=1 \
                               -D MPIEXEC_PREFLAGS="--allow-run-as-root" \

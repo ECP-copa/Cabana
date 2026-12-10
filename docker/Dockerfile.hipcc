@@ -55,10 +55,15 @@ RUN KOKKOS_URL=https://github.com/kokkos/kokkos/archive/${KOKKOS_VERSION}.tar.gz
     wget --quiet ${KOKKOS_URL} --output-document=${KOKKOS_ARCHIVE} && \
     mkdir -p kokkos && \
     tar -xf ${KOKKOS_ARCHIVE} -C kokkos --strip-components=1 && \
-    cd kokkos && \
-    mkdir -p build && cd build && \
-    cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=${KOKKOS_DIR} -D CMAKE_CXX_STANDARD=14 -D CMAKE_CXX_COMPILER=hipcc ${KOKKOS_OPTIONS} .. && \
-    make -j${NPROCS} install && \
+    cmake \
+      -S kokkos \
+      -B build \
+      -D CMAKE_BUILD_TYPE=Debug \
+      -D CMAKE_INSTALL_PREFIX=${KOKKOS_DIR} \
+      -D CMAKE_CXX_COMPILER=hipcc \
+      ${KOKKOS_OPTIONS} && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
 
 # Install ArborX
@@ -66,20 +71,21 @@ ENV ARBORX_DIR=/opt/arborx
 RUN ARBORX_VERSION=v1.4 && \
     ARBORX_URL=https://github.com/arborx/ArborX/archive/${ARBORX_VERSION}.tar.gz && \
     ARBORX_ARCHIVE=arborx.tar.gz && \
+    SCRATCH_DIR=/scratch && mkdir -p ${SCRATCH_DIR} && cd ${SCRATCH_DIR} && \
     wget --quiet ${ARBORX_URL} --output-document=${ARBORX_ARCHIVE} && \
     mkdir arborx && \
     tar -xf ${ARBORX_ARCHIVE} -C arborx --strip-components=1 && \
-    cd arborx && \
-    mkdir -p build && cd build && \
     cmake \
+      -S arborx \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${ARBORX_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=hipcc \
       -D CMAKE_CXX_EXTENSIONS=OFF \
-      -D CMAKE_PREFIX_PATH=${KOKKOS_DIR} \
-    .. && \
-    make -j${NPROCS} install && \
-    cd ../.. && rm -r arborx
+      -D CMAKE_PREFIX_PATH=${KOKKOS_DIR} && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
+    rm -rf ${SCRATCH_DIR}
 
 # Install fftw (double and single)
 ARG FFTW_VERSION=3.3.8
@@ -90,20 +96,22 @@ RUN FFTW_URL=http://www.fftw.org/fftw-${FFTW_VERSION}.tar.gz && \
     wget --quiet ${FFTW_URL} --output-document=${FFTW_ARCHIVE} && \
     mkdir -p fftw && \
     tar -xf ${FFTW_ARCHIVE} -C fftw --strip-components=1 && \
-    cd fftw && \
-    mkdir -p build && cd build && \
     cmake \
+      -S fftw \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${FFTW_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
-      -D ENABLE_FLOAT=ON \
-    .. && \
-    make -j${NPROCS} install && \
+      -D ENABLE_FLOAT=ON && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     cmake \
+      -S fftw \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${FFTW_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
-      -D ENABLE_FLOAT=OFF \
-    .. && \
-    make -j${NPROCS} install && \
+      -D ENABLE_FLOAT=OFF && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
 
 # Install heffte
@@ -115,18 +123,17 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
     wget --quiet ${HEFFTE_URL} --output-document=${HEFFTE_ARCHIVE} && \
     mkdir -p heffte && \
     tar -xf ${HEFFTE_ARCHIVE} -C heffte --strip-components=1 && \
-    cd heffte && \
-    mkdir -p build && cd build && \
     cmake \
+      -S heffte \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${HEFFTE_DIR} \
       -D CMAKE_PREFIX_PATH="${FFTW_DIR}" \
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=hipcc \
-      -D CMAKE_CXX_STANDARD=14 \
       -D CMAKE_CXX_FLAGS="--amdgpu-target=gfx908" \
       -D Heffte_ENABLE_ROCM=ON \
       -D Heffte_ENABLE_FFTW=ON \
-      -D Heffte_ENABLE_TESTING=OFF \
-      .. && \
-    make -j${NPROCS} install && \
+      -D Heffte_ENABLE_TESTING=OFF && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}

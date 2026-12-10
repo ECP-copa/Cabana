@@ -51,17 +51,17 @@ RUN KOKKOS_URL=https://github.com/kokkos/kokkos/archive/${KOKKOS_VERSION}.tar.gz
     wget --quiet ${KOKKOS_URL} --output-document=${KOKKOS_ARCHIVE} && \
     mkdir -p kokkos && \
     tar -xf ${KOKKOS_ARCHIVE} -C kokkos --strip-components=1 && \
-    cd kokkos && \
     cmake \
+      -S kokkos \
       -B build \
       -D CMAKE_INSTALL_PREFIX=${KOKKOS_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=${SCRATCH_DIR}/kokkos/bin/nvcc_wrapper \
       -D Kokkos_ENABLE_CUDA=ON \
       -D Kokkos_ENABLE_CUDA_LAMBDA=ON \
-      -D Kokkos_ARCH_VOLTA70=ON \
-    .. && \
-    cmake --build build -j${NPROCS} install && \
+      -D Kokkos_ARCH_VOLTA70=ON && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
 
 # Install ArborX
@@ -69,11 +69,12 @@ ENV ARBORX_DIR=/opt/arborx
 RUN ARBORX_VERSION=v1.4 && \
     ARBORX_URL=https://github.com/arborx/ArborX/archive/${ARBORX_VERSION}.tar.gz && \
     ARBORX_ARCHIVE=arborx.tar.gz && \
+    SCRATCH_DIR=/scratch && mkdir -p ${SCRATCH_DIR} && cd ${SCRATCH_DIR} && \
     wget --quiet ${ARBORX_URL} --output-document=${ARBORX_ARCHIVE} && \
     mkdir arborx && \
     tar -xf ${ARBORX_ARCHIVE} -C arborx --strip-components=1 && \
-    cd arborx && \
     cmake \
+      -S arborx \
       -B build \
       -D CMAKE_INSTALL_PREFIX=${ARBORX_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
@@ -82,7 +83,7 @@ RUN ARBORX_VERSION=v1.4 && \
       -D CMAKE_PREFIX_PATH=${KOKKOS_DIR} && \
     cmake --build build -j${NPROCS} && \
     cmake --install build && \
-    rm -r arborx
+    rm -rf ${SCRATCH_DIR}
 
 # Install fftw (double and single)
 ARG FFTW_VERSION=3.3.8
@@ -93,20 +94,22 @@ RUN FFTW_URL=http://www.fftw.org/fftw-${FFTW_VERSION}.tar.gz && \
     wget --quiet ${FFTW_URL} --output-document=${FFTW_ARCHIVE} && \
     mkdir -p fftw && \
     tar -xf ${FFTW_ARCHIVE} -C fftw --strip-components=1 && \
-    cd fftw && \
-    mkdir -p build && cd build && \
     cmake \
+      -S fftw \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${FFTW_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
-      -D ENABLE_FLOAT=ON \
-    .. && \
-    make -j${NPROCS} install && \
+      -D ENABLE_FLOAT=ON && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     cmake \
+      -S fftw \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${FFTW_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
-      -D ENABLE_FLOAT=OFF \
-    .. && \
-    make -j${NPROCS} install && \
+      -D ENABLE_FLOAT=OFF && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
 
 # Install heffte
@@ -120,6 +123,7 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
     tar -xf ${HEFFTE_ARCHIVE} -C heffte --strip-components=1 && \
     cd heffte && \
     cmake \
+      -S heffte \
       -B build \
       -D CMAKE_INSTALL_PREFIX=${HEFFTE_DIR} \
       -D CMAKE_PREFIX_PATH=${FFTW_DIR} \
@@ -136,17 +140,17 @@ ENV HYPRE_DIR=/opt/hypre
 RUN HYPRE_VERSION=v2.22.1 && \
     HYPRE_URL=https://github.com/hypre-space/hypre/archive/${HYPRE_VERSION}.tar.gz && \
     HYPRE_ARCHIVE=hypre.tar.gz && \
+    SCRATCH_DIR=/scratch && mkdir -p ${SCRATCH_DIR} && cd ${SCRATCH_DIR} && \
     wget --quiet ${HYPRE_URL} --output-document=${HYPRE_ARCHIVE} && \
     mkdir hypre && \
     tar -xf ${HYPRE_ARCHIVE} -C hypre --strip-components=1 && \
-    cd hypre && \
     cmake \
+      -S hypre/src \
       -B build \
-      -S src \
       -D CMAKE_INSTALL_PREFIX=${HYPRE_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D HYPRE_WITH_CUDA=ON \
       -D HYPRE_WITH_MPI=ON && \
     cmake --build build -j${NPROCS} && \
     cmake --install build && \
-    cd .. && rm -r hypre
+    rm -rf ${SCRATCH_DIR}

@@ -66,13 +66,13 @@ RUN . /opt/intel/oneapi/setvars.sh --include-intel-llvm && \
     wget --quiet ${KOKKOS_URL} --output-document=${KOKKOS_ARCHIVE} && \
     mkdir -p kokkos && \
     tar -xf ${KOKKOS_ARCHIVE} -C kokkos --strip-components=1 && \
-    cd kokkos && \
-    mkdir -p build && cd build && \
     cmake \
+        -S kokkos \
+        -B build \
         -D CMAKE_BUILD_TYPE=Release \
         -D CMAKE_INSTALL_PREFIX=${KOKKOS_DIR} \
         -D CMAKE_CXX_COMPILER=${DPCPP} \
-        ${KOKKOS_OPTIONS} \
-        .. && \
-    make -j${NPROCS} install && \
+        ${KOKKOS_OPTIONS} && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
