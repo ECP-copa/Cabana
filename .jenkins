@@ -20,7 +20,7 @@ pipeline {
                             filename 'Dockerfile'
                             dir 'docker'
                             additionalBuildArgs '--build-arg BASE=nvcr.io/nvidia/cuda:12.2.2-devel-ubuntu22.04'
-                            label 'nvidia-docker && volta'
+                            label 'nvidia-docker'
                             args '--env NVIDIA_VISIBLE_DEVICES=$NVIDIA_VISIBLE_DEVICES --env NODE_NAME=${env.NODE_NAME} --env STAGE_NAME=${env.STAGE_NAME}'
                         }
                     }
@@ -94,7 +94,7 @@ pipeline {
                         dockerfile {
                             filename "Dockerfile.sycl"
                             dir "docker"
-                            label 'nvidia-docker && volta'
+                            label 'nvidia-docker'
                         }
                     }
                     steps {
