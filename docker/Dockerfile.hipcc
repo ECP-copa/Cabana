@@ -8,18 +8,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
         build-essential \
         bc \
         file \
-        curl \
         cmake \
         git \
         kmod \
         wget \
-        jq \
-        vim \
-        gdb \
-        libbz2-dev \
-        libicu-dev \
-        python-dev \
-        autotools-dev \
         libgtest-dev \
         && \
     apt-get clean && \
@@ -54,8 +46,8 @@ RUN OPENMPI_VERSION=4.0.4 && \
 ENV PATH=${OPENMPI_DIR}/bin:$PATH
 
 # Install Kokkos
-ARG KOKKOS_VERSION=4.1.00
-ARG KOKKOS_OPTIONS="-DKokkos_ENABLE_HIP=ON -DKokkos_ENABLE_LIBDL=OFF -DKokkos_ARCH_VEGA906=ON"
+ARG KOKKOS_VERSION=4.5.00
+ARG KOKKOS_OPTIONS="-DKokkos_ENABLE_HIP=ON -DKokkos_ENABLE_LIBDL=OFF -DKokkos_ARCH_VEGA908=ON"
 ENV KOKKOS_DIR=/opt/kokkos
 RUN KOKKOS_URL=https://github.com/kokkos/kokkos/archive/${KOKKOS_VERSION}.tar.gz && \
     KOKKOS_ARCHIVE=kokkos-${KOKKOS_HASH}.tar.gz && \
@@ -131,9 +123,10 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=hipcc \
       -D CMAKE_CXX_STANDARD=14 \
-      -D CMAKE_CXX_FLAGS="--amdgpu-target=gfx906" \
+      -D CMAKE_CXX_FLAGS="--amdgpu-target=gfx908" \
       -D Heffte_ENABLE_ROCM=ON \
       -D Heffte_ENABLE_FFTW=ON \
-    .. && \
+      -D Heffte_ENABLE_TESTING=OFF \
+      .. && \
     make -j${NPROCS} install && \
     rm -rf ${SCRATCH_DIR}

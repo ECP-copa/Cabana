@@ -1,5 +1,7 @@
-ARG BASE=nvidia/cuda:12.2.2-devel-ubuntu22.04
+BASE=nvcr.io/nvidia/cuda:12.2.2-devel-ubuntu22.04
 FROM $BASE
+
+RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/3bf863cc.pub
 
 ARG NPROCS=4
 
@@ -41,7 +43,7 @@ RUN OPENMPI_VERSION=4.0.2 && \
 ENV PATH=${OPENMPI_DIR}/bin:$PATH
 
 # Install Kokkos
-ARG KOKKOS_VERSION=4.1.00
+ARG KOKKOS_VERSION=4.5.00
 ENV KOKKOS_DIR=/opt/kokkos
 RUN KOKKOS_URL=https://github.com/kokkos/kokkos/archive/${KOKKOS_VERSION}.tar.gz && \
     KOKKOS_ARCHIVE=kokkos-${KOKKOS_VERSION}.tar.gz && \
@@ -71,16 +73,16 @@ RUN ARBORX_VERSION=v1.4 && \
     mkdir arborx && \
     tar -xf ${ARBORX_ARCHIVE} -C arborx --strip-components=1 && \
     cd arborx && \
-    mkdir -p build && cd build && \
     cmake \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${ARBORX_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=${KOKKOS_DIR}/bin/nvcc_wrapper \
       -D CMAKE_CXX_EXTENSIONS=OFF \
-      -D CMAKE_PREFIX_PATH=${KOKKOS_DIR} \
-    .. && \
-    make -j${NPROCS} install && \
-    cd ../.. && rm -r arborx
+      -D CMAKE_PREFIX_PATH=${KOKKOS_DIR} && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
+    rm -r arborx
 
 # Install fftw (double and single)
 ARG FFTW_VERSION=3.3.8
@@ -117,15 +119,16 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
     mkdir -p heffte && \
     tar -xf ${HEFFTE_ARCHIVE} -C heffte --strip-components=1 && \
     cd heffte && \
-    mkdir -p build && cd build && \
     cmake \
+      -B build \
       -D CMAKE_INSTALL_PREFIX=${HEFFTE_DIR} \
       -D CMAKE_PREFIX_PATH=${FFTW_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D Heffte_ENABLE_CUDA=ON \
       -D Heffte_ENABLE_FFTW=ON \
-    .. && \
-    make -j${NPROCS} install && \
+      -D Heffte_ENABLE_TESTING=OFF && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
     rm -rf ${SCRATCH_DIR}
 
 # Install HYPRE
@@ -137,12 +140,13 @@ RUN HYPRE_VERSION=v2.22.1 && \
     mkdir hypre && \
     tar -xf ${HYPRE_ARCHIVE} -C hypre --strip-components=1 && \
     cd hypre && \
-    mkdir -p build && cd build && \
     cmake \
+      -B build \
+      -S src \
       -D CMAKE_INSTALL_PREFIX=${HYPRE_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
       -D HYPRE_WITH_CUDA=ON \
-      -D HYPRE_WITH_MPI=ON \
-    ../src && \
-    make -j${NPROCS} install && \
-    cd ../.. && rm -r hypre
+      -D HYPRE_WITH_MPI=ON && \
+    cmake --build build -j${NPROCS} && \
+    cmake --install build && \
+    cd .. && rm -r hypre
