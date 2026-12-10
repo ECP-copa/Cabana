@@ -143,8 +143,9 @@ RUN HYPRE_VERSION=v2.22.1 && \
     wget --quiet ${HYPRE_URL} --output-document=${HYPRE_ARCHIVE} && \
     mkdir hypre && \
     tar -xf ${HYPRE_ARCHIVE} -C hypre --strip-components=1 && \
+    cd hypre && \
     cmake \
-      -S hypre/src \
+      -S src \
       -B build \
       -D CMAKE_INSTALL_PREFIX=${HYPRE_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
