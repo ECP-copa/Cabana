@@ -8,6 +8,7 @@ RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
         bc \
         wget \
+        ca-certificates \
         cmake \
         git \
         libgtest-dev \

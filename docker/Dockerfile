@@ -136,7 +136,7 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
 
 # Install HYPRE
 ENV HYPRE_DIR=/opt/hypre
-RUN HYPRE_VERSION=v2.22.1 && \
+RUN HYPRE_VERSION=v2.33.0 && \
     HYPRE_URL=https://github.com/hypre-space/hypre/archive/${HYPRE_VERSION}.tar.gz && \
     HYPRE_ARCHIVE=hypre.tar.gz && \
     SCRATCH_DIR=/scratch && mkdir -p ${SCRATCH_DIR} && cd ${SCRATCH_DIR} && \
