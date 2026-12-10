@@ -149,6 +149,7 @@ RUN HYPRE_VERSION=v2.22.1 && \
       -B build \
       -D CMAKE_INSTALL_PREFIX=${HYPRE_DIR} \
       -D CMAKE_BUILD_TYPE=Debug \
+      -D CMAKE_CXX_STANDARD=17 \
       -D HYPRE_WITH_CUDA=ON \
       -D HYPRE_WITH_MPI=ON && \
     cmake --build build -j${NPROCS} && \
