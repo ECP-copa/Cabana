@@ -1,4 +1,4 @@
-BASE=nvcr.io/nvidia/cuda:12.2.2-devel-ubuntu22.04
+ARG BASE=nvcr.io/nvidia/cuda:12.2.2-devel-ubuntu22.04
 FROM $BASE
 
 ARG NPROCS=4
