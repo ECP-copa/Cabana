@@ -113,7 +113,7 @@ RUN FFTW_URL=http://www.fftw.org/fftw-${FFTW_VERSION}.tar.gz && \
     rm -rf ${SCRATCH_DIR}
 
 # Install heffte
-ARG HEFFTE_VERSION=2.3.0
+ARG HEFFTE_VERSION=2.4.0
 ENV HEFFTE_DIR=/opt/heffte
 RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.tar.gz && \
     HEFFTE_ARCHIVE=heffte.tar.gz && \
@@ -121,7 +121,6 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
     wget --quiet ${HEFFTE_URL} --output-document=${HEFFTE_ARCHIVE} && \
     mkdir -p heffte && \
     tar -xf ${HEFFTE_ARCHIVE} -C heffte --strip-components=1 && \
-    cd heffte && \
     cmake \
       -S heffte \
       -B build \

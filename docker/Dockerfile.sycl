@@ -29,6 +29,7 @@ RUN wget -O- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRO
     echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
     | tee /etc/apt/sources.list.d/oneAPI.list
 
+ARG ONEAPI_VERSION=2025.2
 RUN apt-get update && apt-get install -y \
         intel-oneapi-compiler-dpcpp-cpp-${ONEAPI_VERSION} \
         curl \

@@ -130,7 +130,7 @@ RUN HEFFTE_URL=https://github.com/icl-utk-edu/heffte/archive/v${HEFFTE_VERSION}.
       -D CMAKE_PREFIX_PATH="${FFTW_DIR}" \
       -D CMAKE_BUILD_TYPE=Debug \
       -D CMAKE_CXX_COMPILER=hipcc \
-      -D CMAKE_CXX_FLAGS="----offload-arch=gfx908" \
+      -D CMAKE_CXX_FLAGS="--offload-arch=gfx908" \
       -D Heffte_ENABLE_ROCM=ON \
       -D Heffte_ENABLE_FFTW=ON \
       -D Heffte_ENABLE_TESTING=OFF && \
