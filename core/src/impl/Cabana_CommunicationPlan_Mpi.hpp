@@ -601,11 +601,17 @@ class CommunicationPlan<MemorySpace, Mpi>
             }
         }
 
+        auto element_import_ranks_h = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), element_import_ranks );
+
+        auto element_import_ids_h = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), element_import_ids );
+
         // Send the indices we need
         for ( std::size_t i = 0; i < element_import_ranks.extent( 0 ); i++ )
         {
-            MPI_Isend( element_import_ids.data() + i, 1, MPI_INT,
-                       *( element_import_ranks.data() + i ), mpi_tag + 1,
+            MPI_Isend( element_import_ids_h.data() + i, 1, MPI_INT,
+                       *( element_import_ranks_h.data() + i ), mpi_tag + 1,
                        this->comm(), &mpi_requests[idx++] );
         }
 
@@ -915,11 +921,17 @@ class CommunicationPlan<MemorySpace, Mpi>
             }
         }
 
+        auto element_import_ranks_h = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), element_import_ranks );
+
+        auto element_import_ids_h = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), element_import_ids );
+
         // Send the indices we need
         for ( std::size_t i = 0; i < element_import_ranks.extent( 0 ); i++ )
         {
-            MPI_Isend( element_import_ids.data() + i, 1, MPI_INT,
-                       *( element_import_ranks.data() + i ), mpi_tag + 1,
+            MPI_Isend( element_import_ids_h.data() + i, 1, MPI_INT,
+                       *( element_import_ranks_h.data() + i ), mpi_tag + 1,
                        this->comm(), &mpi_requests[idx++] );
         }
 
