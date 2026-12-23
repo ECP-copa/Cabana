@@ -30,15 +30,15 @@ RUN OPENMPI_VERSION=4.0.2 && \
     OPENMPI_SHA1=32ce3761288575fb8e4f6296c9105c3a25cf3235 && \
     OPENMPI_URL=https://download.open-mpi.org/release/open-mpi/v${OPENMPI_VERSION_SHORT}/openmpi-${OPENMPI_VERSION}.tar.bz2 && \
     OPENMPI_ARCHIVE=openmpi-${OPENMPI_VERSION}.tar.bz2 && \
-    [ ! -z "${CUDA_VERSION}" ] && CUDA_OPTIONS=--with-cuda || true && \
     SCRATCH_DIR=/scratch && mkdir -p ${SCRATCH_DIR} && cd ${SCRATCH_DIR} && \
     wget --quiet ${OPENMPI_URL} --output-document=${OPENMPI_ARCHIVE} && \
     echo "${OPENMPI_SHA1} ${OPENMPI_ARCHIVE}" | sha1sum -c && \
     mkdir -p openmpi && \
     tar -xf ${OPENMPI_ARCHIVE} -C openmpi --strip-components=1 && \
     mkdir -p build && cd build && \
-    ../openmpi/configure --prefix=${OPENMPI_DIR} ${CUDA_OPTIONS} CFLAGS=-w && \
+    ../openmpi/configure --prefix=${OPENMPI_DIR} --with-cuda=/usr/local/cuda CFLAGS=-w && \
     make -j${NPROCS} install && \
+    ${OPENMPI_DIR}/bin/ompi_info --all | grep -i cuda && \
     rm -rf ${SCRATCH_DIR}
 ENV PATH=${OPENMPI_DIR}/bin:$PATH
 
