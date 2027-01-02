@@ -89,4 +89,55 @@ TEST( CartesianGrid, 2d )
     EXPECT_EQ( ic[1], 15 );
 }
 
+TEST( CartesianGrid, ijkBinIndex3d )
+{
+    const int shapes[][3] = { { 7, 16, 10 }, { 17, 13, 19 }, { 8, 8, 8 },
+                              { 1, 1, 1 },   { 1, 7, 1 },    { 7, 1, 1 },
+                              { 1, 1, 7 } };
+    for ( const auto& sh : shapes )
+    {
+        double min[3] = { 0.0, 0.0, 0.0 };
+        double max[3] = { static_cast<double>( sh[0] ),
+                          static_cast<double>( sh[1] ),
+                          static_cast<double>( sh[2] ) };
+        double delta[3] = { 1.0, 1.0, 1.0 };
+        Cabana::Impl::CartesianGrid<double, 3> grid( min, max, delta );
+
+        const int total = sh[0] * sh[1] * sh[2];
+        for ( int c = 0; c < total; ++c )
+        {
+            int i = -1, j = -1, k = -1;
+            grid.ijkBinIndex( c, i, j, k );
+            EXPECT_EQ( i, c / ( sh[1] * sh[2] ) );
+            EXPECT_EQ( j, ( c / sh[2] ) % sh[1] );
+            EXPECT_EQ( k, c % sh[2] );
+            EXPECT_EQ( grid.cardinalCellIndex( i, j, k ), c );
+        }
+    }
+}
+
+TEST( CartesianGrid, ijkBinIndex2d )
+{
+    const int shapes[][2] = { { 7, 16 }, { 17, 13 }, { 8, 8 },
+                              { 1, 1 },  { 1, 9 },   { 9, 1 } };
+    for ( const auto& sh : shapes )
+    {
+        double min[2] = { 0.0, 0.0 };
+        double max[2] = { static_cast<double>( sh[0] ),
+                          static_cast<double>( sh[1] ) };
+        double delta[2] = { 1.0, 1.0 };
+        Cabana::Impl::CartesianGrid<double, 2> grid( min, max, delta );
+
+        const int total = sh[0] * sh[1];
+        for ( int c = 0; c < total; ++c )
+        {
+            int i = -1, j = -1;
+            grid.ijkBinIndex( c, i, j );
+            EXPECT_EQ( i, c / sh[1] );
+            EXPECT_EQ( j, c % sh[1] );
+            EXPECT_EQ( grid.cardinalCellIndex( i, j ), c );
+        }
+    }
+}
+
 } // end namespace Test
