@@ -1122,6 +1122,158 @@ TEST( LinkedCellList, ParallelReduce2d ) { testLinkedCellReduce<2>(); }
 
 TEST( LinkedCellList, View2d ) { testLinkedListView<2>(); }
 
+TEST( LinkedCellList, ParticleBinsUnsortedSortedAndResize )
+{
+    LCLTestData<3> test_data;
+    auto pos = Cabana::slice<LCLTestData<3>::Position>( test_data.aosoa );
+    auto id_host = Cabana::create_mirror_view_and_copy( Kokkos::HostSpace(),
+                                                        test_data.aosoa );
+    auto id_slice = Cabana::slice<LCLTestData<3>::CellId>( id_host );
+
+    // 1. Partial-range unsorted build via explicit TEST_EXECSPACE: verify
+    //    cached _particle_bins and permutation indices match exact cardinal
+    //    cell indices for every particle in [begin, end).
+    {
+        auto begin = test_data.begin;
+        auto end = test_data.end;
+        auto cell_list = Cabana::createLinkedCellList(
+            pos, begin, end, test_data.grid_delta, test_data.grid_min,
+            test_data.grid_max );
+        cell_list.build( TEST_EXECSPACE{}, pos, begin, end );
+        auto bins = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), cell_list.getParticleBins() );
+        for ( std::size_t p = begin; p < end; ++p )
+        {
+            const int expected = static_cast<int>( cell_list.cardinalBinIndex(
+                id_slice( p, 0 ), id_slice( p, 1 ), id_slice( p, 2 ) ) );
+            EXPECT_EQ( bins( p - begin ), expected );
+        }
+        Kokkos::View<std::size_t*, TEST_MEMSPACE> perm_view( "perm_copy",
+                                                             end - begin );
+        auto bin_data = cell_list.binningData();
+        Kokkos::parallel_for(
+            "copy_perm", Kokkos::RangePolicy<TEST_EXECSPACE>( 0, end - begin ),
+            KOKKOS_LAMBDA( const std::size_t m ) {
+                perm_view( m ) = bin_data.permutation( m );
+            } );
+        Kokkos::fence();
+        auto perm_host = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), perm_view );
+        const int nx = test_data.nx;
+        Kokkos::View<std::size_t*, TEST_MEMSPACE> off_view( "off_copy",
+                                                            nx * nx * nx );
+        Kokkos::View<int*, TEST_MEMSPACE> sz_view( "sz_copy", nx * nx * nx );
+        Kokkos::parallel_for(
+            "copy_bins", Kokkos::RangePolicy<TEST_EXECSPACE>( 0, nx * nx * nx ),
+            KOKKOS_LAMBDA( const int c ) {
+                off_view( c ) = bin_data.binOffset( c );
+                sz_view( c ) = bin_data.binSize( c );
+            } );
+        Kokkos::fence();
+        auto off_host = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), off_view );
+        auto sz_host =
+            Kokkos::create_mirror_view_and_copy( Kokkos::HostSpace(), sz_view );
+        std::size_t perm_count = 0;
+        for ( int i = 0; i < nx; ++i )
+            for ( int j = 0; j < nx; ++j )
+                for ( int k = 0; k < nx; ++k )
+                {
+                    const int cid = static_cast<int>(
+                        cell_list.cardinalBinIndex( i, j, k ) );
+                    const auto off = off_host( cid );
+                    const auto sz = sz_host( cid );
+                    for ( int m = 0; m < sz; ++m )
+                    {
+                        const auto pid = perm_host( off + m );
+                        EXPECT_GE( pid, begin );
+                        EXPECT_LT( pid, end );
+                        EXPECT_EQ( id_slice( pid, 0 ), i );
+                        EXPECT_EQ( id_slice( pid, 1 ), j );
+                        EXPECT_EQ( id_slice( pid, 2 ), k );
+                        ++perm_count;
+                    }
+                }
+        EXPECT_EQ( perm_count, end - begin );
+    }
+
+    // 2. Rebuild with a larger particle count: verifies _particle_bins resizes
+    //    alongside _permutes and records every particle's bin accurately.
+    {
+        auto cell_list = Cabana::createLinkedCellList(
+            pos, 0, test_data.end, test_data.grid_delta, test_data.grid_min,
+            test_data.grid_max );
+        cell_list.build( TEST_EXECSPACE{}, pos, 0, test_data.num_p );
+        EXPECT_EQ( cell_list.numParticles(),
+                   static_cast<int>( test_data.num_p ) );
+        auto bins = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), cell_list.getParticleBins() );
+        EXPECT_EQ( bins.extent( 0 ), test_data.num_p );
+        for ( std::size_t p = 0; p < test_data.num_p; ++p )
+        {
+            const int expected = static_cast<int>( cell_list.cardinalBinIndex(
+                id_slice( p, 0 ), id_slice( p, 1 ), id_slice( p, 2 ) ) );
+            EXPECT_EQ( bins( p ), expected );
+        }
+    }
+
+    // 3. Full-range build followed by permute (_sorted == true), particle
+    //    movement, and rebuild: verify storeParticleBins() populates
+    //    binned-order indices accurately when _sorted is true.
+    {
+        auto cell_list = Cabana::createLinkedCellList(
+            pos, test_data.grid_delta, test_data.grid_min, test_data.grid_max );
+        Cabana::permute( cell_list, test_data.aosoa );
+
+        // Swap first and last particle positions so particle indices no longer
+        // match binned order before rebuilding while _sorted == true.
+        auto last = test_data.num_p - 1;
+        Kokkos::parallel_for(
+            "swap_endpoints", Kokkos::RangePolicy<TEST_EXECSPACE>( 0, 1 ),
+            KOKKOS_LAMBDA( const int ) {
+                for ( int d = 0; d < 3; ++d )
+                {
+                    double tmp = pos( 0, d );
+                    pos( 0, d ) = pos( last, d );
+                    pos( last, d ) = tmp;
+                }
+            } );
+        Kokkos::fence();
+
+        cell_list.build( TEST_EXECSPACE{}, pos, 0, test_data.num_p );
+
+        auto bins = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), cell_list.getParticleBins() );
+        const int nx = test_data.nx;
+        const int ncell = nx * nx * nx;
+        auto bin_data = cell_list.binningData();
+        Kokkos::View<std::size_t*, TEST_MEMSPACE> off_view( "off_s", ncell );
+        Kokkos::View<int*, TEST_MEMSPACE> sz_view( "sz_s", ncell );
+        Kokkos::parallel_for(
+            "copy_sorted_bins", Kokkos::RangePolicy<TEST_EXECSPACE>( 0, ncell ),
+            KOKKOS_LAMBDA( const int c ) {
+                off_view( c ) = bin_data.binOffset( c );
+                sz_view( c ) = bin_data.binSize( c );
+            } );
+        Kokkos::fence();
+        auto off_host = Kokkos::create_mirror_view_and_copy(
+            Kokkos::HostSpace(), off_view );
+        auto sz_host =
+            Kokkos::create_mirror_view_and_copy( Kokkos::HostSpace(), sz_view );
+        for ( int i = 0; i < nx; ++i )
+            for ( int j = 0; j < nx; ++j )
+                for ( int k = 0; k < nx; ++k )
+                {
+                    const int cid = static_cast<int>(
+                        cell_list.cardinalBinIndex( i, j, k ) );
+                    const auto off = off_host( cid );
+                    const auto sz = sz_host( cid );
+                    EXPECT_EQ( sz, 1 );
+                    EXPECT_EQ( bins( off ), cid );
+                }
+    }
+}
+
 //---------------------------------------------------------------------------//
 
 } // end namespace Test

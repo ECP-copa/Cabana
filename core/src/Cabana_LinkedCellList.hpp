@@ -649,8 +649,8 @@ class LinkedCellList
       neighbors.
     */
     template <class ExecutionSpace, class PositionType>
-    void build( ExecutionSpace, PositionType positions, const std::size_t begin,
-                const std::size_t end )
+    void build( ExecutionSpace exec_space, PositionType positions,
+                const std::size_t begin, const std::size_t end )
     {
         Kokkos::Profiling::ScopedRegion region(
             "Cabana::LinkedCellList::build" );
@@ -672,31 +672,61 @@ class LinkedCellList
         {
             Kokkos::resize( _permutes, nparticles );
         }
+        if ( _particle_bins.extent( 0 ) != nparticles )
+        {
+            Kokkos::resize( _particle_bins, nparticles );
+        }
 
         // Get local copies of class data for lambda function capture.
         auto grid = _grid;
         auto counts = _counts;
         auto offsets = _offsets;
         auto permutes = _permutes;
+        auto particle_bins = _particle_bins;
 
-        // Count.
+        // Count and cache each particle's cardinal cell index.
         Kokkos::RangePolicy<ExecutionSpace> particle_range( begin, end );
-        Kokkos::deep_copy( _counts, 0 );
-        auto counts_sv = Kokkos::Experimental::create_scatter_view( _counts );
-        auto cell_count = KOKKOS_LAMBDA( const std::size_t p )
+        Kokkos::deep_copy( exec_space, _counts, 0 );
+#ifdef KOKKOS_ENABLE_SERIAL
+        if constexpr ( std::is_same<ExecutionSpace, Kokkos::Serial>::value )
         {
-            Kokkos::Array<int, num_space_dim> ijk;
-            Kokkos::Array<Scalar, num_space_dim> pos;
-            for ( std::size_t d = 0; d < num_space_dim; ++d )
-                pos[d] = positions( p, d );
-            grid.locatePoint( pos, ijk );
-            auto counts_data = counts_sv.access();
-            counts_data( grid.cardinalCellIndex( ijk ) ) += 1;
-        };
-        Kokkos::parallel_for( "Cabana::LinkedCellList::build::cell_count",
-                              particle_range, cell_count );
-        Kokkos::fence();
-        Kokkos::Experimental::contribute( _counts, counts_sv );
+            auto cell_count = KOKKOS_LAMBDA( const std::size_t p )
+            {
+                Kokkos::Array<int, num_space_dim> ijk;
+                Kokkos::Array<Scalar, num_space_dim> pos;
+                for ( std::size_t d = 0; d < num_space_dim; ++d )
+                    pos[d] = positions( p, d );
+                grid.locatePoint( pos, ijk );
+                const int cell_id = grid.cardinalCellIndex( ijk );
+                particle_bins( p - begin ) = cell_id;
+                counts( cell_id ) += 1;
+            };
+            Kokkos::parallel_for( "Cabana::LinkedCellList::build::cell_count",
+                                  particle_range, cell_count );
+            Kokkos::fence();
+        }
+        else
+#endif
+        {
+            auto counts_sv =
+                Kokkos::Experimental::create_scatter_view( _counts );
+            auto cell_count = KOKKOS_LAMBDA( const std::size_t p )
+            {
+                Kokkos::Array<int, num_space_dim> ijk;
+                Kokkos::Array<Scalar, num_space_dim> pos;
+                for ( std::size_t d = 0; d < num_space_dim; ++d )
+                    pos[d] = positions( p, d );
+                grid.locatePoint( pos, ijk );
+                const int cell_id = grid.cardinalCellIndex( ijk );
+                particle_bins( p - begin ) = cell_id;
+                auto counts_data = counts_sv.access();
+                counts_data( cell_id ) += 1;
+            };
+            Kokkos::parallel_for( "Cabana::LinkedCellList::build::cell_count",
+                                  particle_range, cell_count );
+            Kokkos::fence();
+            Kokkos::Experimental::contribute( _counts, counts_sv );
+        }
 
         // Compute offsets.
         Kokkos::RangePolicy<ExecutionSpace> cell_range( 0, ncell );
@@ -712,30 +742,48 @@ class LinkedCellList
         Kokkos::fence();
 
         // Reset counts.
-        Kokkos::deep_copy( _counts, 0 );
+        Kokkos::deep_copy( exec_space, _counts, 0 );
 
-        // Compute the permutation vector.
-        auto create_permute = KOKKOS_LAMBDA( const std::size_t p )
+        // Compute the permutation vector using cached cell indices.
+#ifdef KOKKOS_ENABLE_SERIAL
+        if constexpr ( std::is_same<ExecutionSpace, Kokkos::Serial>::value )
         {
-            Kokkos::Array<int, num_space_dim> ijk;
-            Kokkos::Array<Scalar, num_space_dim> pos;
-            for ( std::size_t d = 0; d < num_space_dim; ++d )
-                pos[d] = positions( p, d );
-            grid.locatePoint( pos, ijk );
-            auto cell_id = grid.cardinalCellIndex( ijk );
-            int c = Kokkos::atomic_fetch_add( &counts( cell_id ), 1 );
-            permutes( offsets( cell_id ) + c ) = p;
-        };
-        Kokkos::parallel_for( "Cabana::LinkedCellList::build::create_permute",
-                              particle_range, create_permute );
+            auto create_permute = KOKKOS_LAMBDA( const std::size_t p )
+            {
+                const int cell_id = particle_bins( p - begin );
+                const int c = counts( cell_id )++;
+                permutes( offsets( cell_id ) + c ) = p;
+            };
+            Kokkos::parallel_for(
+                "Cabana::LinkedCellList::build::create_permute", particle_range,
+                create_permute );
+        }
+        else
+#endif
+        {
+            auto create_permute = KOKKOS_LAMBDA( const std::size_t p )
+            {
+                const int cell_id = particle_bins( p - begin );
+                const int c = Kokkos::atomic_fetch_add( &counts( cell_id ), 1 );
+                permutes( offsets( cell_id ) + c ) = p;
+            };
+            Kokkos::parallel_for(
+                "Cabana::LinkedCellList::build::create_permute", particle_range,
+                create_permute );
+        }
         Kokkos::fence();
 
         // Create the binning data.
         _bin_data = BinningData<MemorySpace>( begin, end, _counts, _offsets,
                                               _permutes );
 
-        // Store the bin per particle (for neighbor iteration).
-        storeParticleBins();
+        // Store the bin per particle (for neighbor iteration). When unsorted
+        // and aligned with _begin, the counting pass already populated
+        // _particle_bins( p - _begin ).
+        if ( _sorted || begin != _begin )
+        {
+            storeParticleBins( exec_space );
+        }
     }
 
     /*!
@@ -773,14 +821,40 @@ class LinkedCellList
     }
 
     /*!
-      \brief Store the bin cell index for each binned particle.
+      \brief Store the bin cell index for each binned particle using the given
+      execution space.
     */
-    void storeParticleBins()
+    template <class ExecutionSpace>
+    void storeParticleBins( ExecutionSpace )
     {
+        auto bin_data = _bin_data;
+        auto particle_bins = _particle_bins;
+        auto begin = _begin;
+        bool sorted = _sorted;
         Kokkos::parallel_for(
             "Cabana::LinkedCellList::storeBinIndices",
-            Kokkos::RangePolicy<execution_space>( 0, totalBins() ), *this );
+            Kokkos::RangePolicy<ExecutionSpace>( 0, totalBins() ),
+            KOKKOS_LAMBDA( const int i ) {
+                auto offset = bin_data.binOffset( i );
+                auto size = bin_data.binSize( i );
+                for ( std::size_t p = offset; p < offset + size; ++p )
+                {
+                    if ( sorted )
+                    {
+                        particle_bins( p ) = i;
+                    }
+                    else
+                    {
+                        particle_bins( bin_data.permutation( p ) - begin ) = i;
+                    }
+                }
+            } );
     }
+
+    /*!
+      \brief Store the bin cell index for each binned particle.
+    */
+    void storeParticleBins() { storeParticleBins( execution_space{} ); }
 
     /*!
       \brief Get the bin cell index for each binned particle.
@@ -805,10 +879,8 @@ class LinkedCellList
     */
     KOKKOS_FUNCTION void operator()( const int i ) const
     {
-        Kokkos::Array<int, num_space_dim> bin_ijk;
-        ijkBinIndex( i, bin_ijk );
-        auto offset = binOffset( bin_ijk );
-        auto size = binSize( bin_ijk );
+        auto offset = _bin_data.binOffset( i );
+        auto size = _bin_data.binSize( i );
         for ( size_t p = offset; p < offset + size; ++p )
         {
             if ( _sorted )

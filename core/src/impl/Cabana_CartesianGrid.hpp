@@ -252,17 +252,18 @@ class CartesianGrid
     KOKKOS_INLINE_FUNCTION std::enable_if_t<3 == NSD, void>
     ijkBinIndex( const int cardinal, int& i, int& j, int& k ) const
     {
-        i = cardinal / ( _nx[1] * _nx[2] );
-        j = ( cardinal / _nx[2] ) % _nx[1];
-        k = cardinal % _nx[2];
+        const int q = cardinal / _nx[2];
+        k = cardinal - q * _nx[2];
+        i = q / _nx[1];
+        j = q - i * _nx[1];
     }
 
     template <std::size_t NSD = num_space_dim>
     KOKKOS_INLINE_FUNCTION std::enable_if_t<2 == NSD, void>
     ijkBinIndex( const int cardinal, int& i, int& j ) const
     {
-        i = cardinal / ( _nx[1] );
-        j = cardinal % _nx[1];
+        i = cardinal / _nx[1];
+        j = cardinal - i * _nx[1];
     }
 
     KOKKOS_INLINE_FUNCTION void
